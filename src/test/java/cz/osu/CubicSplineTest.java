@@ -15,6 +15,10 @@ public class CubicSplineTest {
         testSamplingDoesNotDuplicateEndpointsForDecimalSteps();
         testInvalidSplineInputs();
         testLineDrawingAcrossDirectionsAndBounds();
+        testGeneralBezierDegree4MatchesBernstein();
+        testCircleApproximationAccuracy();
+        testBezierMorpherEndpointsAndMidpoint();
+        testLetterSOutlineClosureAndScanlineFill();
         System.out.println("CubicSplineTest passed");
     }
 
@@ -159,6 +163,81 @@ public class CubicSplineTest {
 
         BufferedImage image = vram.getImage();
         check(image.getRGB(1, 5) == lineColor.getRGB(), "The raster converts to a display image");
+    }
+
+    private static void testGeneralBezierDegree4MatchesBernstein() {
+        List<Point2D> controls = List.of(
+                new Point2D(0, -1),
+                new Point2D(-2, -1),
+                new Point2D(0, 4),
+                new Point2D(2, -1),
+                new Point2D(0, -1)
+        );
+        GeneralBezierCurve curve = new GeneralBezierCurve(controls);
+        check(curve.degree() == 4, "Degree-4 curve has degree 4");
+
+        for (double t : new double[]{0.0, 0.25, 0.5, 0.75, 1.0}) {
+            double u = 1.0 - t;
+            double b0 = u * u * u * u;
+            double b1 = 4 * u * u * u * t;
+            double b2 = 6 * u * u * t * t;
+            double b3 = 4 * u * t * t * t;
+            double b4 = t * t * t * t;
+
+            double expectedX = b0 * controls.get(0).x + b1 * controls.get(1).x
+                    + b2 * controls.get(2).x + b3 * controls.get(3).x + b4 * controls.get(4).x;
+            double expectedY = b0 * controls.get(0).y + b1 * controls.get(1).y
+                    + b2 * controls.get(2).y + b3 * controls.get(3).y + b4 * controls.get(4).y;
+            check(pointsEqual(curve.getPoint(t), new Point2D(expectedX, expectedY)),
+                    "GeneralBezierCurve matches degree-4 Bernstein polynomial");
+        }
+    }
+
+    private static void testCircleApproximationAccuracy() {
+        CircleApproximation.Result result = CircleApproximation.findOptimal();
+        check(result.xi() > 0 && result.upsilon() > 0, "Optimal xi and upsilon are positive");
+        check(pointsEqual(result.curve().getPoint(0), new Point2D(0, -1)),
+                "Circle approximation starts at (0, -1)");
+        check(pointsEqual(result.curve().getPoint(1), new Point2D(0, -1)),
+                "Circle approximation ends at (0, -1)");
+        check(result.maxRadialError() < 0.05,
+                "Degree-4 Bezier curve approximates the unit circle within 5% radial error");
+    }
+
+    private static void testBezierMorpherEndpointsAndMidpoint() {
+        List<BezierCurve> cSegments = BezierMorpher.letterCSegments();
+        List<BezierCurve> sSegments = BezierMorpher.letterSSegments();
+
+        List<BezierCurve> atStart = BezierMorpher.interpolateSegments(cSegments, sSegments, 0.0);
+        List<BezierCurve> atEnd = BezierMorpher.interpolateSegments(cSegments, sSegments, 1.0);
+        List<BezierCurve> atMid = BezierMorpher.interpolateSegments(cSegments, sSegments, 0.5);
+
+        check(pointsEqual(atStart.get(0).p0, cSegments.get(0).p0), "Morph at alpha=0 matches source");
+        check(pointsEqual(atEnd.get(1).p3, sSegments.get(1).p3), "Morph at alpha=1 matches target");
+        Point2D expectedMid = new Point2D(
+                0.5 * (cSegments.get(0).p3.x + sSegments.get(0).p3.x),
+                0.5 * (cSegments.get(0).p3.y + sSegments.get(0).p3.y)
+        );
+        check(pointsEqual(atMid.get(0).p3, expectedMid), "Morph at alpha=0.5 averages control points");
+    }
+
+    private static void testLetterSOutlineClosureAndScanlineFill() {
+        List<Point2D> outline = LetterSOutline.sampleOutline(0.1, 0, 0, 100);
+        check(outline.size() > 16, "Letter S outline generates sampled points");
+        check(pointsEqual(outline.get(0), outline.get(outline.size() - 1)),
+                "Letter S outline forms a closed contour");
+
+        V_RAM vram = new V_RAM(20, 20);
+        vram.clear(0, 20, 0, 20, 255, 255, 255);
+        Color fill = Color.RED;
+        ScanlineFill.fillPolygon(List.of(
+                new Point2D(4, 4),
+                new Point2D(15, 4),
+                new Point2D(15, 15),
+                new Point2D(4, 15)
+        ), fill, vram);
+        check(vram.getPixel(10, 10) == fill.getRGB(), "ScanlineFill fills interior pixels");
+        check(vram.getPixel(1, 1) == Color.WHITE.getRGB(), "ScanlineFill leaves exterior pixels untouched");
     }
 
     private static boolean pointsEqual(Point2D first, Point2D second) {
