@@ -1,14 +1,14 @@
 package cz.osu;
 
-import java.awt.Point;
+import java.awt.*;
 
 public class Point2D {
     public double x;
     public double y;
 
     public Point2D(double x, double y) {
-        this.x = requireFinite(x);
-        this.y = requireFinite(y);
+        this.x = x;
+        this.y = y;
     }
 
     public double getX() {
@@ -16,7 +16,7 @@ public class Point2D {
     }
 
     public void setX(double x) {
-        this.x = requireFinite(x);
+        this.x = x;
     }
 
     public double getY() {
@@ -24,23 +24,11 @@ public class Point2D {
     }
 
     public void setY(double y) {
-        this.y = requireFinite(y);
+        this.y = y;
     }
 
     public Point getIntPoint() {
         return new Point((int) Math.round(x), (int) Math.round(y));
-    }
-
-    public Point2D add(Point2D other) {
-        return new Point2D(x + other.x, y + other.y);
-    }
-
-    public Point2D subtract(Point2D other) {
-        return new Point2D(x - other.x, y - other.y);
-    }
-
-    public Point2D scale(double factor) {
-        return new Point2D(x * factor, y * factor);
     }
 
     @Override
@@ -49,12 +37,5 @@ public class Point2D {
                 "x=" + x +
                 ", y=" + y +
                 '}';
-    }
-
-    private static double requireFinite(double value) {
-        if (!Double.isFinite(value)) {
-            throw new IllegalArgumentException("Point coordinates must be finite");
-        }
-        return value;
     }
 }
